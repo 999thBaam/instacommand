@@ -1,0 +1,142 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  admin
+  user
+}
+
+enum MediaType {
+  reel
+  carousel
+  image
+}
+
+enum ScheduledPostStatus {
+  draft
+  pending
+  published
+  failed
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         Role     @default(user)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  instagramAccounts InstagramAccount[]
+  scheduledPosts    ScheduledPost[]
+
+  @@map("users")
+}
+
+model InstagramAccount {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  igUserId       String    @map("ig_user_id")
+  username       String
+  profilePicUrl  String?   @map("profile_pic_url")
+  accessToken    String    @map("access_token")
+  tokenExpiresAt DateTime  @map("token_expires_at")
+  followerCount  Int       @default(0) @map("follower_count")
+  followingCount Int       @default(0) @map("following_count")
+  mediaCount     Int       @default(0) @map("media_count")
+  niche          String?
+  lastSyncedAt   DateTime? @map("last_synced_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  posts          Post[]
+  accountMetrics AccountMetric[]
+  scheduledPosts ScheduledPost[]
+
+  @@index([userId])
+  @@map("instagram_accounts")
+}
+
+model Post {
+  id           String    @id @default(uuid())
+  accountId    String    @map("account_id")
+  igMediaId    String    @map("ig_media_id")
+  mediaType    MediaType @map("media_type")
+  caption      String?
+  permalink    String?
+  thumbnailUrl String?   @map("thumbnail_url")
+  publishedAt  DateTime  @map("published_at")
+  isDeleted    Boolean   @default(false) @map("is_deleted")
+
+  account InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  metrics PostMetric[]
+
+  @@index([accountId, publishedAt(sort: Desc)])
+  @@map("posts")
+}
+
+model PostMetric {
+  id             String   @id @default(uuid())
+  postId         String   @map("post_id")
+  likes          Int      @default(0)
+  comments       Int      @default(0)
+  shares         Int      @default(0)
+  saves          Int      @default(0)
+  reach          Int      @default(0)
+  impressions    Int      @default(0)
+  engagementRate Float    @default(0) @map("engagement_rate")
+  viralityScore  Float    @default(0) @map("virality_score")
+  recordedAt     DateTime @default(now()) @map("recorded_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, recordedAt])
+  @@map("post_metrics")
+}
+
+model AccountMetric {
+  id                String   @id @default(uuid())
+  accountId         String   @map("account_id")
+  followers         Int      @default(0)
+  following         Int      @default(0)
+  mediaCount        Int      @default(0) @map("media_count")
+  avgEngagementRate Float    @default(0) @map("avg_engagement_rate")
+  recordedAt        DateTime @default(now()) @map("recorded_at")
+
+  account InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, recordedAt])
+  @@map("account_metrics")
+}
+
+model ScheduledPost {
+  id              String              @id @default(uuid())
+  accountId       String              @map("account_id")
+  userId          String              @map("user_id")
+  mediaType       MediaType           @map("media_type")
+  caption         String?
+  mediaUrls       Json                @default("[]") @map("media_urls")
+  scheduledFor    DateTime            @map("scheduled_for")
+  status          ScheduledPostStatus @default(draft)
+  errorMessage    String?             @map("error_message")
+  publishedPostId String?             @map("published_post_id")
+
+  account InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledFor])
+  @@index([userId])
+  @@map("scheduled_posts")
+}
