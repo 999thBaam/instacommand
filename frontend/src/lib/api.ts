@@ -50,140 +50,158 @@ export const api = {
   },
 
   // Instagram Accounts
-  getAccounts() {
-    return request<InstagramAccount[]>('/accounts');
+  async getAccounts() {
+    const res = await request<{ accounts: InstagramAccount[] }>('/api/accounts');
+    return res.accounts;
   },
 
-  getAccount(id: string) {
-    return request<InstagramAccount>(`/accounts/${id}`);
+  async getAccount(id: string) {
+    const res = await request<{ account: InstagramAccount }>(`/api/accounts/${id}`);
+    return res.account;
   },
 
-  updateAccount(id: string, body: Partial<{ niche: string }>) {
-    return request<InstagramAccount>(`/accounts/${id}`, {
+  async updateAccount(id: string, body: Partial<{ niche: string }>) {
+    const res = await request<{ account: InstagramAccount }>(`/api/accounts/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
+    return res.account;
   },
 
   deleteAccount(id: string) {
-    return request<void>(`/accounts/${id}`, { method: 'DELETE' });
+    return request<{ ok: boolean }>(`/api/accounts/${id}`, { method: 'DELETE' });
   },
 
   syncAccount(id: string) {
-    return request<{ message: string }>(`/accounts/${id}/sync`, { method: 'POST' });
+    return request<{ ok: boolean; message: string }>(`/api/accounts/${id}/sync`, { method: 'POST' });
   },
 
-  // Feed & Posts
+  // Feed — backend returns { data, total, pagination }
   getFeed(params?: { page?: number; limit?: number; mediaType?: string; accountId?: string }) {
     const qs = new URLSearchParams(
       Object.entries(params ?? {})
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [k, String(v)])
     ).toString();
-    return request<PaginatedResponse<Post>>(`/posts/feed${qs ? `?${qs}` : ''}`);
+    return request<PaginatedResponse<Post>>(`/api/feed${qs ? `?${qs}` : ''}`);
   },
 
-  getPost(id: string) {
-    return request<Post>(`/posts/${id}`);
+  // Posts
+  async getPost(id: string) {
+    const res = await request<{ post: Post }>(`/api/posts/${id}`);
+    return res.post;
   },
 
-  getPostMetrics(id: string) {
-    return request<PostMetrics[]>(`/posts/${id}/metrics`);
+  async getPostMetrics(id: string) {
+    const res = await request<{ metrics: PostMetrics[] }>(`/api/posts/${id}/metrics`);
+    return res.metrics;
   },
 
-  // Leaderboard & Trending
+  // Virality — leaderboard returns paginated, trending returns { posts }
   getLeaderboard(params?: { limit?: number; niche?: string }) {
     const qs = new URLSearchParams(
       Object.entries(params ?? {})
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [k, String(v)])
     ).toString();
-    return request<Post[]>(`/posts/leaderboard${qs ? `?${qs}` : ''}`);
+    return request<PaginatedResponse<Post>>(`/api/virality/leaderboard${qs ? `?${qs}` : ''}`);
   },
 
-  getTrending(params?: { limit?: number }) {
+  async getTrending(params?: { limit?: number }) {
     const qs = new URLSearchParams(
       Object.entries(params ?? {})
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [k, String(v)])
     ).toString();
-    return request<Post[]>(`/posts/trending${qs ? `?${qs}` : ''}`);
+    const res = await request<{ posts: Post[] }>(`/api/virality/trending${qs ? `?${qs}` : ''}`);
+    return res.posts;
   },
 
-  // Scheduler
-  getScheduled(params?: { page?: number; limit?: number; status?: string }) {
+  // Scheduler — backend returns { posts, pagination }
+  async getScheduled(params?: { page?: number; limit?: number; status?: string }) {
     const qs = new URLSearchParams(
       Object.entries(params ?? {})
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [k, String(v)])
     ).toString();
-    return request<PaginatedResponse<ScheduledPost>>(`/scheduler${qs ? `?${qs}` : ''}`);
+    const res = await request<{ posts: ScheduledPost[]; pagination: { page: number; limit: number; total: number; pages: number } }>(`/api/scheduled${qs ? `?${qs}` : ''}`);
+    return { data: res.posts, total: res.pagination.total, pagination: res.pagination } as PaginatedResponse<ScheduledPost>;
   },
 
-  createScheduled(body: {
+  async createScheduled(body: {
     accountId: string;
     mediaType: string;
     caption: string;
     mediaUrls: string[];
     scheduledFor: string;
   }) {
-    return request<ScheduledPost>('/scheduler', { method: 'POST', body: JSON.stringify(body) });
+    const res = await request<{ post: ScheduledPost }>('/api/scheduled', { method: 'POST', body: JSON.stringify(body) });
+    return res.post;
   },
 
-  updateScheduled(id: string, body: Partial<{ caption: string; scheduledFor: string; status: string }>) {
-    return request<ScheduledPost>(`/scheduler/${id}`, {
+  async updateScheduled(id: string, body: Partial<{ caption: string; scheduledFor: string; status: string }>) {
+    const res = await request<{ post: ScheduledPost }>(`/api/scheduled/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
+    return res.post;
   },
 
   deleteScheduled(id: string) {
-    return request<void>(`/scheduler/${id}`, { method: 'DELETE' });
+    return request<{ ok: boolean }>(`/api/scheduled/${id}`, { method: 'DELETE' });
   },
 
-  // File Upload
-  uploadFile(file: File) {
+  // File Upload — backend returns { url }
+  async uploadFile(file: File) {
     const form = new FormData();
     form.append('file', file);
-    return request<{ url: string; publicId: string }>('/upload', {
+    return request<{ url: string }>('/api/upload', {
       method: 'POST',
       body: form,
       headers: {}, // Let browser set Content-Type for multipart
     });
   },
 
-  // Analytics
-  getGrowth(accountId: string, params?: { days?: number }) {
+  // Analytics — backend wraps in { metrics }, { bestTimes }, { contentTypes }
+  async getGrowth(accountId: string, params?: { days?: number }) {
     const qs = new URLSearchParams(
       Object.entries(params ?? {})
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [k, String(v)])
     ).toString();
-    return request<{ date: string; followerCount: number }[]>(
-      `/analytics/${accountId}/growth${qs ? `?${qs}` : ''}`
+    const res = await request<{ metrics: { followers: number; recordedAt: string }[] }>(
+      `/api/analytics/${accountId}/growth${qs ? `?${qs}` : ''}`
     );
+    return res.metrics;
   },
 
-  getEngagement(accountId: string, params?: { days?: number }) {
+  async getEngagement(accountId: string, params?: { days?: number }) {
     const qs = new URLSearchParams(
       Object.entries(params ?? {})
         .filter(([, v]) => v !== undefined)
         .map(([k, v]) => [k, String(v)])
     ).toString();
-    return request<{ date: string; engagementRate: number }[]>(
-      `/analytics/${accountId}/engagement${qs ? `?${qs}` : ''}`
+    const res = await request<{ metrics: { avgEngagementRate: number; recordedAt: string }[] }>(
+      `/api/analytics/${accountId}/engagement${qs ? `?${qs}` : ''}`
     );
+    return res.metrics;
   },
 
-  getBestTimes(accountId: string) {
-    return request<{ hour: number; day: number; avgEngagement: number }[]>(
-      `/analytics/${accountId}/best-times`
+  async getBestTimes(accountId: string) {
+    const res = await request<{ bestTimes: { hour: number; day: number; avgEngagement: number }[] }>(
+      `/api/analytics/${accountId}/best-times`
     );
+    return res.bestTimes;
   },
 
-  getContentTypes(accountId: string) {
-    return request<{ mediaType: string; avgEngagement: number; count: number }[]>(
-      `/analytics/${accountId}/content-types`
+  async getContentTypes(accountId: string) {
+    const res = await request<{ contentTypes: { type: string; avgEngagement: number; avgReach: number; postCount: number }[] }>(
+      `/api/analytics/${accountId}/content-types`
     );
+    return res.contentTypes.map((ct) => ({
+      mediaType: ct.type,
+      avgEngagement: ct.avgEngagement,
+      count: ct.postCount,
+    }));
   },
 };

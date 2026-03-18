@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import type { Post } from '@/types';
+import type { InstagramAccount, Post } from '@/types';
 import { PostCard } from '@/components/post-card';
 import { FilterBar } from '@/components/filter-bar';
 
@@ -10,10 +10,26 @@ export default function FeedPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [mediaType, setMediaType] = useState('');
   const [sort, setSort] = useState('recent');
+  const [accounts, setAccounts] = useState<InstagramAccount[]>([]);
+
+  useEffect(() => {
+    api.getAccounts().then(setAccounts).catch(() => {});
+  }, []);
+
+  async function handleSyncAll() {
+    setSyncing(true);
+    try {
+      await Promise.all(accounts.map((a) => api.syncAccount(a.id)));
+      await new Promise((r) => setTimeout(r, 5000));
+      await fetchFeed(1, true);
+    } catch {}
+    setSyncing(false);
+  }
 
   const fetchFeed = useCallback(
     async (pageNum: number, replace: boolean) => {
@@ -80,21 +96,40 @@ export default function FeedPage() {
   return (
     <div style={{ padding: '28px 32px', maxWidth: 860, margin: '0 auto' }}>
       {/* Header */}
-      <div style={{ marginBottom: 24 }}>
-        <h1
+      <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h1
+            style={{
+              fontSize: 22,
+              fontWeight: 700,
+              color: '#f4f4f5',
+              margin: 0,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Post Feed
+          </h1>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: '#52525b' }}>
+            Latest posts across all connected accounts
+          </p>
+        </div>
+        <button
+          onClick={handleSyncAll}
+          disabled={syncing}
           style={{
-            fontSize: 22,
-            fontWeight: 700,
-            color: '#f4f4f5',
-            margin: 0,
-            letterSpacing: '-0.02em',
+            padding: '8px 16px',
+            fontSize: 13,
+            fontWeight: 600,
+            color: '#fff',
+            background: syncing ? '#3f3f46' : '#6366f1',
+            border: 'none',
+            borderRadius: 8,
+            cursor: syncing ? 'not-allowed' : 'pointer',
+            whiteSpace: 'nowrap',
           }}
         >
-          Post Feed
-        </h1>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: '#52525b' }}>
-          Latest posts across all connected accounts
-        </p>
+          {syncing ? 'Syncing...' : 'Sync Now'}
+        </button>
       </div>
 
       {/* Filters */}

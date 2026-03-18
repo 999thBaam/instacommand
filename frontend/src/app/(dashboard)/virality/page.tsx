@@ -165,7 +165,7 @@ export default function ViralityPage() {
     setLoadingLeaderboard(true);
     api
       .getLeaderboard({ limit: 50 })
-      .then(setLeaderboard)
+      .then((res) => setLeaderboard(res.data))
       .catch(() => {})
       .finally(() => setLoadingLeaderboard(false));
   }, []);

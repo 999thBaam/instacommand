@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { api } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,6 +23,10 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      // Call backend directly so the browser gets the token cookie
+      await api.login({ email, password });
+
+      // Then create the NextAuth session
       const result = await signIn('credentials', {
         email,
         password,
@@ -34,7 +39,7 @@ export default function LoginPage() {
         router.push('/feed');
       }
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError('Invalid email or password');
     } finally {
       setLoading(false);
     }
